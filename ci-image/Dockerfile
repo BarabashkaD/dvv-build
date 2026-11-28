@@ -1,5 +1,6 @@
-# The CI image of the dvv Linux jobs (dvv-ci.yml). Inputs: everything in ci-image/, plus
-# tools/requirements.txt and tools/ci-image-inputs.cmake. Published by ci-image.yml through build.sh.
+# The CI image of the dvv Linux jobs (dvv-ci.yml). Inputs: everything in ci-image/ but image.txt
+# (the digest of the published image), plus tools/requirements.txt and tools/ci-image-inputs.cmake.
+# Published by ci-image.yml through build.sh.
 
 # Before the first FROM, so that both stages see them.
 # The Ubuntu archive as of this moment (snapshot.ubuntu.com): the inputs fix every package version.

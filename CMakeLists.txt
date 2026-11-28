@@ -94,6 +94,9 @@ add_test(NAME dvv_build.os_blocks
 add_test(NAME dvv_build.tidy_files
          COMMAND ${CMAKE_COMMAND} -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/tidy-files-test
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools/test_tidy_files.cmake)
+add_test(NAME dvv_build.ci_image_ref
+         COMMAND ${CMAKE_COMMAND} -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/ci-image-ref-test
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools/test_ci_image_ref.cmake)
 # Cycle labels: `sanity` marks the fast inner-loop subset (ctest --preset vs2026-sanity); `package`
 # marks install and consumer tests, which only the full cycle runs (vs2026-small excludes them).
 set_property(TEST dvv_build.presets_consistency dvv_build.spdx dvv_build.third_party_gate

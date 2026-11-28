@@ -5,6 +5,37 @@ versions follow semantic versioning with the dvv rules: compatible = the same 0.
 minimum version; a replaced or unused API is removed in the next 0.x minor, with no deprecation period.
 This file is the release notes (there are no GitHub Releases).
 
+## [0.6.2] - 2026-11-28
+
+The CI image's digest is data: `ci-image/image.txt`, read by a new tool that also gives the
+container's account and options, so an application's release workflow can build in the image that
+CI tests in. The image gains `xz-utils`.
+
+### Added
+- `tools/ci-image-ref.cmake` (`-DOWNER=<account>`, optional `-DIMAGE_FILE=`): prints
+  `image=ghcr.io/<owner>/dvv-build-ci@sha256:<digest>`, `user=<uid>:<gid>` and
+  `options=<container options>` for `$GITHUB_OUTPUT`. The owner is lowercased and a repository
+  after a slash is dropped; a malformed `image.txt` fails with the line it found. It runs on the
+  bare runner host (CMake 3.20 or newer). Tests: `tests/tools/test_ci_image_ref.cmake`.
+- `xz-utils` in the image's base group: GNU tar needs the `xz` program for `.tar.xz` archives
+  (rawreel's package smoke test lists its `.tar.xz`); the image had only `liblzma5`.
+
+### Changed
+- The image digest moves from the `DVV_CI_IMAGE` env line of `dvv-ci.yml` to
+  `ci-image/image.txt` (one line `dvv-build-ci@sha256:<digest>`). `dvv-build-min` checks out that
+  file and the tool at the workflow's commit (sparse) for every layout and runs the tool; the
+  Linux jobs take `container.image` and `container.options` from its outputs, so the options have
+  one source. The owner rule is unchanged. The report of "Check the CI image" names the
+  full image reference (`ghcr.io/<owner>/dvv-build-ci@sha256:...`).
+- `ci-image.yml`: the follow-up commit of the two-commit flow writes the summary's
+  `dvv-build-ci@<digest>` line into `ci-image/image.txt`; a push of that file alone does not run
+  the workflow. `image.txt` is not an image input (`tools/ci-image-inputs.cmake`), so pinning the
+  digest keeps the inputs hash. dvv-build's own CI checks the pin from `image.txt`.
+
+Adopting: a library raises its `dvv-build` line to 0.6.2 and the workflow to `@v0.6.2`; the
+application moves `libs/dvv-build` to v0.6.2 and its workflow to `@v0.6.2`. The Linux prefix cache
+is rebuilt once (the image's environment hash changes).
+
 ## [0.6.1] - 2026-11-26
 
 The CI cache keys name the toolset and SDK the third-party prefixes are built with, not the IDE, on

@@ -48,23 +48,23 @@ env:
   DVV_ROOT: ${{ inputs.app && format('{0}/libs', inputs.repo) || '.' }}
   DVV_BUILD: ${{ inputs.app && format('{0}/libs/dvv-build', inputs.repo) || 'dvv-build' }}
   DVV_REPO: ${{ inputs.repo }}
-  # The CI image of prime-linux, the linux matrix and tidy (ci-image/, ci-image.yml), by digest only.
-  DVV_CI_IMAGE: dvv-build-ci@sha256:154d2198606d8dd26a030942ef1b2bcf1efd6de3b26c3a826159348d0dd8641f
 
 jobs:
   # Lib layout: the dvv-build line of <repo>/dvv-deps.txt, needed before dvv-build is checked out.
   # The rules are those of cmake/DvvDepsFile.cmake: the line may be anywhere, a CR before the line
   # end and a UTF-8 BOM are dropped, it appears exactly once and its version is <major>.<minor>.<patch>.
   # fetch-deps.cmake checks the whole file afterwards. Other layouts: an empty version.
-  # Every layout: the reference of the CI image and the runner account (uid:gid) that the jobs in the
-  # image (prime-linux, linux, tidy) run it as. The job stays on the host and installs nothing.
+  # Every layout: the CI image of prime-linux, the linux matrix and tidy, the runner account (uid:gid)
+  # they run it as and their container options, from tools/ci-image-ref.cmake on ci-image/image.txt
+  # (the digest that ci-image.yml published) of this workflow's commit. The job stays on the host and
+  # installs nothing.
   dvv-build-min:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       version: ${{ steps.read.outputs.version }}
       image: ${{ steps.image.outputs.image }}
-      user: ${{ steps.image.outputs.user }}
+      options: ${{ steps.image.outputs.options }}
     steps:
       - uses: actions/checkout@v5
         if: env.DVV_LAYOUT == 'lib'
@@ -93,6 +93,41 @@ jobs:
           version=$(printf '%s\n' "$lines" | awk '{ print $2 }')
           echo "$DVV_REPO needs dvv-build $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The commit of this workflow, as checkout-dvv-build: the image belongs to the dvv-build whose
+      # workflow runs. Where job.workflow_sha is absent: the lib layout's tag, dvv-build's own commit.
+      - name: CI image source
+        id: source
+        shell: bash
+        env:
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          VERSION: ${{ steps.read.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ -n "$WORKFLOW_SHA" ]; then
+            repository=${WORKFLOW_REPOSITORY:-$OWNER/dvv-build}
+            ref=$WORKFLOW_SHA
+          elif [ "$DVV_LAYOUT" = lib ]; then
+            repository=$OWNER/dvv-build
+            ref=v$VERSION
+          elif [ "$DVV_LAYOUT" = self ]; then
+            repository=$GITHUB_REPOSITORY
+            ref=$GITHUB_SHA
+          else
+            echo "::error::job.workflow_sha is empty: no dvv-build commit to read ci-image/image.txt from"
+            exit 1
+          fi
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ steps.source.outputs.repository }}
+          ref: ${{ steps.source.outputs.ref }}
+          path: _ci-image-ref
+          sparse-checkout: |
+            ci-image/image.txt
+            tools/ci-image-ref.cmake
+          sparse-checkout-cone-mode: false
       - name: CI image
         id: image
         shell: bash
@@ -102,10 +137,9 @@ jobs:
           # the content wherever it is pulled from.
           OWNER: ${{ vars.DVV_CI_IMAGE_OWNER || job.workflow_repository || github.repository }}
         run: |
-          owner=${OWNER%%/*}
-          echo "image=ghcr.io/${owner,,}/$DVV_CI_IMAGE" >> "$GITHUB_OUTPUT"
-          # The runner account of this runner image: the container runs as it (no root).
-          echo "user=$(id -u):$(id -g)" >> "$GITHUB_OUTPUT"
+          out=$(cmake "-DOWNER=$OWNER" -P _ci-image-ref/tools/ci-image-ref.cmake)
+          echo "$out"
+          echo "$out" >> "$GITHUB_OUTPUT"
 
   # Prime jobs, one per OS and toolchain: they fill the two third-party caches of their toolchain
   # once, so the build jobs of that OS only restore them. Two entries per toolchain <tc>:
@@ -319,14 +353,9 @@ jobs:
     timeout-minutes: 180
     container: &linux-container
       image: ${{ needs.dvv-build-min.outputs.image }}
-      # The runner account's uid:gid (tests must not run as root); tini reaps orphans as the host's
-      # init does; the host's IPC namespace and /dev/shm; no seccomp filter, as on the host (TSan's
-      # personality(ADDR_NO_RANDOMIZE) re-exec). The host's soft core limit is 0: crash and death
-      # tests must not write core files.
-      options: >-
-        --user ${{ needs.dvv-build-min.outputs.user }}
-        --init --ipc=host --security-opt seccomp=unconfined
-        --ulimit core=0:-1
+      # The runner account, tini, the host's IPC namespace, no seccomp filter, no core files: the
+      # options of tools/ci-image-ref.cmake.
+      options: ${{ needs.dvv-build-min.outputs.options }}
     defaults: &linux-defaults
       run:
         shell: bash -e {0}
@@ -337,6 +366,9 @@ jobs:
       - *checkout-dvv-build
       - &check-ci-image
         name: Check the CI image
+        env:
+          # The image reference for the report (the job's container.image).
+          DVV_CI_IMAGE: ${{ needs.dvv-build-min.outputs.image }}
         run: cmake "-DDVV_BUILD=$DVV_BUILD" -P "$DVV_BUILD/tools/check-ci-image.cmake"
       # The compiler comes from the CI image; its version is part of both keys.
       - &keys-unix

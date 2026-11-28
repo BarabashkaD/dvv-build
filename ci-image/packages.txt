@@ -16,6 +16,9 @@ perl
 zstd
 # readelf, the fallback of DVV_READELF, and strip for the validation-layer post-install.
 binutils
+# xz for GNU tar on .tar.xz archives (an application's package smoke test lists its .tar.xz);
+# the image has liblzma5 but not the xz program.
+xz-utils
 
 ## compiler
 # The compiler of the Linux presets (clang++-19) with its sanitizer runtimes and libstdc++ 14.
