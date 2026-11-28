@@ -70,6 +70,8 @@ jobs:
         run: cmake "-DWORK_DIR=${{ runner.temp }}/os-blocks-test" -P tests/tools/test_os_blocks.cmake
       - name: tidy-files tests
         run: cmake "-DWORK_DIR=${{ runner.temp }}/tidy-files-test" -P tests/tools/test_tidy_files.cmake
+      - name: ci-image-ref tests
+        run: cmake "-DWORK_DIR=${{ runner.temp }}/ci-image-ref-test" -P tests/tools/test_ci_image_ref.cmake
       - name: Privacy lint
         run: cmake "-DREPO=${{ github.workspace }}" -DMODE=commits -P tools/privacy-lint.cmake
       - name: CI image pin
@@ -81,17 +83,14 @@ jobs:
         run: |
           set -euo pipefail
           owner=${OWNER%%/*}; owner=${owner,,}
-          mapfile -t pins < <(grep -E '^  DVV_CI_IMAGE: dvv-build-ci@sha256:[0-9a-f]{64}$' .github/workflows/dvv-ci.yml || true)
-          if [ "${#pins[@]}" -ne 1 ]; then
-            echo "::error::dvv-ci.yml must have exactly one DVV_CI_IMAGE pin line, found ${#pins[@]}"
-            exit 1
-          fi
-          pin=${pins[0]#  DVV_CI_IMAGE: }
+          # The pin: ci-image/image.txt, read as dvv-ci.yml reads it.
+          out=$(cmake "-DOWNER=$owner" -P tools/ci-image-ref.cmake)
+          ref=$(printf '%s\n' "$out" | sed -n 's/^image=//p')
+          pin=${ref#"ghcr.io/$owner/"}
           h=$(cmake -P tools/ci-image-inputs.cmake)
           h=${h#hash=}
           DOCKER_CONFIG=$(mktemp -d)
           export DOCKER_CONFIG
-          ref=ghcr.io/$owner/$pin
           if ! label=$(docker buildx imagetools inspect "$ref" --format '{{ index .Image.Config.Labels "dvv.ci-image.inputs" }}'); then
             echo "::error::the pinned image cannot be pulled anonymously (private, missing or mistyped): $ref"
             exit 1
@@ -102,7 +101,7 @@ jobs:
           fi
           digest=$(docker buildx imagetools inspect "ghcr.io/$owner/dvv-build-ci:inputs-${h:0:16}" --format '{{ .Manifest.Digest }}')
           if [ "$digest" != "${pin#dvv-build-ci@}" ]; then
-            echo "::error::inputs-${h:0:16} is $digest, dvv-ci.yml pins $pin"
+            echo "::error::inputs-${h:0:16} is $digest, ci-image/image.txt pins $pin"
             exit 1
           fi
 

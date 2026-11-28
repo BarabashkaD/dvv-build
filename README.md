@@ -55,7 +55,7 @@ Each library and application lists its dvv dependencies in `dvv-deps.txt`, in de
 
 ```text
 # dvv dependencies: <repository> <minimum version>, dependency order (read by dvv-build).
-dvv-build 0.6.1
+dvv-build 0.6.2
 dvv-base 0.6.0
 dvv-platform 0.4.0
 ```
@@ -204,7 +204,7 @@ contains `;`; a path with `[` or `]` is listed like any other.
 
 ```powershell
 git clone <base>/dvv-gpu
-git clone --branch v0.6.1 <base>/dvv-build      # the dvv-build line of dvv-gpu/dvv-deps.txt
+git clone --branch v0.6.2 <base>/dvv-build      # the dvv-build line of dvv-gpu/dvv-deps.txt
 git -C dvv-build config user.name <GitHub handle>
 git -C dvv-build config user.email <GitHub noreply e-mail>
 python -m pip install -r dvv-build/tools/requirements.txt
@@ -335,7 +335,7 @@ concurrency:                      # newer PR pushes cancel older runs; a running
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   ci:
-    uses: <owner>/dvv-build/.github/workflows/dvv-ci.yml@v0.6.1   # = the dvv-build line
+    uses: <owner>/dvv-build/.github/workflows/dvv-ci.yml@v0.6.2   # = the dvv-build line
     with:
       repo: dvv-gpu
 ```
@@ -348,12 +348,17 @@ jobs:
   the dvv repositories under its own account. A fork of dvv-build sets `DVV_CI_IMAGE_OWNER` to pull
   the upstream image, or mirrors the image under its own account with the same digest. A fork PR that
   changes the image is published by a maintainer.
-- Linux image: the Linux build jobs and tidy run in `ghcr.io/<owner>/dvv-build-ci`, pinned by digest in `dvv-ci.yml`.
+- Linux image: the Linux build jobs and tidy run in `ghcr.io/<owner>/dvv-build-ci`, pinned by digest in
+  `ci-image/image.txt` (one line `dvv-build-ci@sha256:<digest>`). `tools/ci-image-ref.cmake`
+  (`-DOWNER=<account>`) prints the image reference, the runner account and the container options;
+  `dvv-ci.yml` runs it, and an application's release workflow can run it on its pinned dvv-build to
+  build in the image that CI tests in.
   The image holds the packages of `ci-image/packages.txt` from a pinned Ubuntu snapshot, and the
   Python 3.13 build of setup-python with the tools of `tools/requirements.txt`. The image is public.
   The inputs of the image are the tracked files of `ci-image/`, `tools/requirements.txt`,
-  `tools/ci-image-inputs.cmake` and the publish workflow `.github/workflows/ci-image.yml`.
-  A changed input needs a new image (`ci-image.yml`) and its digest in `dvv-ci.yml`. Package versions
+  `tools/ci-image-inputs.cmake` and the publish workflow `.github/workflows/ci-image.yml`, not
+  `ci-image/image.txt`. A changed input needs a new image (`ci-image.yml`) and its digest in
+  `ci-image/image.txt`. Package versions
   tagged `inputs-*` are never deleted. Their steps use `$GITHUB_WORKSPACE` and `$RUNNER_TEMP`, not the
   `github.workspace` and `runner.temp` expressions. The lint job runs on the host (setup-python and
   the tools of `tools/requirements.txt` from PyPI): pulling the image took longer than the job.

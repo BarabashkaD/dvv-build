@@ -4,8 +4,10 @@
 # (tools/ci-image-inputs.cmake). A run whose tag already exists builds and pushes nothing.
 #
 # Two-commit flow: the first commit changes the image inputs and publishes the image from this
-# workflow. The second commit copies the job summary's `DVV_CI_IMAGE: dvv-build-ci@<digest>` line
-# into dvv-ci.yml, which pins the image by digest.
+# workflow. The second commit writes the job summary's `dvv-build-ci@<digest>` line into
+# ci-image/image.txt, which pins the image by digest (tools/ci-image-ref.cmake reads it for
+# dvv-ci.yml). image.txt is not an input (tools/ci-image-inputs.cmake), and a push of it alone does
+# not run this workflow.
 #
 # A version tagged inputs-* is never deleted, because releases pin it by digest. Untagged versions
 # come from a lost race or a failed run, and may be cleaned up.
@@ -16,6 +18,7 @@ on:
     branches: ['**']
     paths:
       - ci-image/**
+      - '!ci-image/image.txt'
       - tools/requirements.txt
       - tools/ci-image-inputs.cmake
       - tools/check-ci-image.cmake
@@ -187,4 +190,4 @@ jobs:
             echo "::error::no valid image digest for the summary: '$DIGEST'"
             exit 1
           fi
-          echo "DVV_CI_IMAGE: dvv-build-ci@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          echo "ci-image/image.txt: dvv-build-ci@$DIGEST" >> "$GITHUB_STEP_SUMMARY"

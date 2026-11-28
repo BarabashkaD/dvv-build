@@ -131,6 +131,26 @@ if(NOT changed STREQUAL first)
     message(FATAL_ERROR "FAIL: tools/check-ci-image.cmake changes the hash")
 endif()
 
+# 6c. ci-image/image.txt names the image published for these inputs, so it is not an input:
+# tracked, changed or removed, it keeps the hash.
+restore()
+file(WRITE "${fx}/ci-image/image.txt" "dvv-build-ci@sha256:0\n")
+git(add ci-image/image.txt)
+hash_of(changed)
+if(NOT changed STREQUAL first)
+    message(FATAL_ERROR "FAIL: a tracked ci-image/image.txt changes the hash")
+endif()
+file(WRITE "${fx}/ci-image/image.txt" "dvv-build-ci@sha256:1\n")
+hash_of(changed)
+if(NOT changed STREQUAL first)
+    message(FATAL_ERROR "FAIL: a changed ci-image/image.txt changes the hash")
+endif()
+file(REMOVE "${fx}/ci-image/image.txt")
+hash_of(changed)
+if(NOT changed STREQUAL first)
+    message(FATAL_ERROR "FAIL: a tracked but missing ci-image/image.txt changes the hash")
+endif()
+
 # 7. A rename.
 restore()
 git(mv ci-image/build.sh ci-image/build2.sh)

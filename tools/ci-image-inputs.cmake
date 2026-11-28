@@ -1,14 +1,15 @@
 # Prints the hash of the inputs of the prebuilt Linux CI image (spec section 5.1): the tracked files
-# of ci-image/, tools/requirements.txt, this script and the publish workflow
+# of ci-image/ but ci-image/image.txt, tools/requirements.txt, this script and the publish workflow
 # .github/workflows/ci-image.yml (the workflow decides how the image is built, so an edit to it
 # alone must not reuse a tag). tools/check-ci-image.cmake is not an input: it only checks the image.
+# ci-image/image.txt is not an input either: it names the image published for these inputs.
 # CI uses the hash as the tag of the image and as the key that decides whether the image is rebuilt.
 #   cmake [-DDVV_BUILD=<dvv-build root>] -P tools/ci-image-inputs.cmake
 # DVV_BUILD defaults to the parent of this script's folder, and must be the top of a git work tree.
 # Output: one line "hash=<64 hex digits>" on standard output, as tools/separate-prefix-hash.cmake.
 # Definition: the inputs are the output of
-#   git ls-files -- ci-image tools/requirements.txt tools/ci-image-inputs.cmake \
-#                   .github/workflows/ci-image.yml
+#   git ls-files -- ci-image ':(exclude)ci-image/image.txt' tools/requirements.txt \
+#                   tools/ci-image-inputs.cmake .github/workflows/ci-image.yml
 # sorted as strings (an empty ci-image/ is valid; the three named files must be tracked). The hashed
 # text is "<path>\n<SHA-256 of the file>\n" for each input. Untracked files do not count.
 cmake_minimum_required(VERSION 4.2)
@@ -31,7 +32,8 @@ if(NOT real_root STREQUAL real_top)
 endif()
 
 set(required tools/requirements.txt tools/ci-image-inputs.cmake .github/workflows/ci-image.yml)
-execute_process(COMMAND "${GIT}" -C "${root}" ls-files -- ci-image ${required}
+execute_process(COMMAND "${GIT}" -C "${root}" ls-files
+                        -- ci-image ":(exclude)ci-image/image.txt" ${required}
                 RESULT_VARIABLE status OUTPUT_VARIABLE listing ERROR_VARIABLE err
                 OUTPUT_STRIP_TRAILING_WHITESPACE ENCODING UTF-8)
 if(NOT status EQUAL 0)
